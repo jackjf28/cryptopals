@@ -3,7 +3,6 @@ package cryptopals
 import (
 	"bytes"
 	"errors"
-	"fmt"
 )
 
 func byteAtATimeDecryptEasy(oracle func([]byte) (*EncryptionResult, error)) ([]byte, error) {
@@ -73,7 +72,7 @@ func byteAtATimeDecryptHard(oracle func([]byte) (*EncryptionResult, error)) ([]b
 	if err != nil {
 		return nil, err
 	}
-	ciphertextLength, err := detectCipherLength(oracle)
+	_, err = detectCipherLength(oracle)
 	if err != nil {
 		return nil, err
 	}
@@ -128,24 +127,61 @@ func byteAtATimeDecryptHard(oracle func([]byte) (*EncryptionResult, error)) ([]b
 		}
 		verifyBlock = encrypted[tBlockStart:tBlockEnd]
 	}
+	attackInputPadding := blockSize - tBlockLength
+	ptextResult, err := crackEcb(oracle, targetBlockOffset, (11*blockSize)+attackInputPadding)
+	if err != nil {
+		return nil, err
+	}
+	return ptextResult, nil
+}
 
-	// now the target offset and last block byte length is known
-	//  we should be able to use (blockSize - tBlockLength) + blockSize as our attack input
+// create a less complicated crackECB func
+// instead of adjusting to a specific window, we can pass in the length of our expected secret length
+// fill that with our attack bytes and shift left until we have all secret bytes
+func crackEcb(oracle func([]byte) (*EncryptionResult, error), prefixBlockOffset int, expectedSecretLength int) ([]byte, error) {
+	blockSize := 16
+	ptextResult := make([]byte, 0, expectedSecretLength)
 
-	attackInputPrefix := blockSize - tBlockLength
-	fmt.Printf("padding: %v\n", attackInputPrefix)
-	fmt.Printf("prefix len: %v\n", (blockSize*targetBlockOffset)+tBlockLength)
-	blockCount := (ciphertextLength / blockSize) - targetBlockOffset
-	ptextResult := make([]byte, 0, ciphertextLength-1)
-	prevBlock := bytes.Repeat([]byte{0xAB}, blockSize)
-	for i := range blockCount {
-		block, err := decryptBlock(oracle, prevBlock, i, blockSize, targetBlockOffset, attackInputPrefix)
+	for match := true; match; {
+		prefixBytes := make([]byte, expectedSecretLength)
+		match = false
+
+		prefixLen := expectedSecretLength - len(ptextResult) - 1
+		prefixBytes = prefixBytes[:prefixLen]
+
+		cipher, err := oracle(prefixBytes)
 		if err != nil {
 			return nil, err
 		}
-		prevBlock = block
-		ptextResult = append(ptextResult, block...)
-		//fmt.Printf("blocknum: %v\n ptextresult: %v\n", i, ptextResult)
+		cipherBytes := cipher.encrypted
+		// pull off full blocks of prefixBytes, so [:expectedSecretLength] contains our full message
+		// without it, the bytes we are trying to crack wouldn't be part of the comparison
+		// window would be shifted to analyze the incorrect bytes without it.
+		cipherBytes = cipherBytes[(prefixBlockOffset * blockSize):]
+
+		prefixBytes = append(prefixBytes, ptextResult...)
+
+		prefixBytes = append(prefixBytes, 0xAB)
+		for i := range 256 {
+			prefixBytes[expectedSecretLength-1] = byte(i)
+			pCipher, err := oracle(prefixBytes)
+			if err != nil {
+				return nil, err
+			}
+			pCipherBytes := pCipher.encrypted
+			// pull off full blocks of prefixBytes, so [:expectedSecretLength] contains our full message
+			pCipherBytes = pCipherBytes[(prefixBlockOffset * blockSize):]
+			// we use [:expectedSecretLength] because all bytes after that are pcks7Padding
+			if bytes.Equal(pCipherBytes[:expectedSecretLength], cipherBytes[:expectedSecretLength]) {
+				ptextResult = append(ptextResult, byte(i))
+				match = true
+				break
+			}
+		}
 	}
-	return ptextResult, nil
+	result, err := stripPkcs7Padding(ptextResult)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }

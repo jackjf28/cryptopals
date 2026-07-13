@@ -272,8 +272,11 @@ func TestS2C13(t *testing.T) {
 
 func TestS2C14(t *testing.T) {
 	t.Run("byte-at-a-time ecb decryption - hard", func(t *testing.T) {
-		result, err := byteAtATimeDecryptHard(ecbOracleHard)
+		path := filepath.Join("data", "s2c12-14_result.txt")
+
+		expected, err := os.ReadFile(path)
+		actual, err := byteAtATimeDecryptHard(ecbOracleHard)
 		assertNoError(t, err)
-		fmt.Printf("Result: %v\n", string(result))
+		assertEqual(t, expected, actual)
 	})
 }

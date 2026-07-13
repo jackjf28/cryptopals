@@ -250,10 +250,12 @@ func generateRandomPrefix() []byte {
 	if err != nil {
 		panic(err)
 	}
+	_ = n
 	prefix := make([]byte, n.Int64())
 	_, err = rand.Read(prefix)
 	if err != nil {
 		panic(err)
 	}
+	fmt.Printf("prefix len: %v\n", len(prefix))
 	return prefix
 }
