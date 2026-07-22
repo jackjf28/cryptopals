@@ -270,6 +270,8 @@ func TestS2C13(t *testing.T) {
 	})
 }
 
+// TODO: issue - if random prefix is 1 byte less than a full block (i.e. 15, 31,...) it doesn't
+// decrypt properly.
 func TestS2C14(t *testing.T) {
 	t.Run("byte-at-a-time ecb decryption - hard", func(t *testing.T) {
 		path := filepath.Join("data", "s2c12-14_result.txt")
@@ -279,4 +281,55 @@ func TestS2C14(t *testing.T) {
 		assertNoError(t, err)
 		assertEqual(t, expected, actual)
 	})
+}
+
+func TestS2C15(t *testing.T) {
+	t.Run("validate pkcs7 padding", func(t *testing.T) {
+		cases := []struct {
+			Name           string
+			Input          string
+			ExpectedOutput string
+			Valid          bool
+			ExpectedError  error
+		}{
+			{
+				"valid padding",
+				"ICE ICE BABY\x04\x04\x04\x04",
+				"ICE ICE BABY",
+				true,
+				nil,
+			},
+			{
+				"invalid padding 1",
+				"ICE ICE BABY\x05\x05\x05\x05",
+				"",
+				false,
+				ErrPkcs7PaddingBytesMismatch,
+			},
+			{
+				"invalid padding 2",
+				"ICE ICE BABY\x01\x02\x03\x04",
+				"",
+				false,
+				ErrPkcs7PaddingBytesMismatch,
+			},
+		}
+		for _, test := range cases {
+			t.Run(test.Name, func(t *testing.T) {
+				bs := []byte(test.Input)
+				if test.Valid {
+					actual, err := stripPkcs7Padding(bs)
+					actualStr := string(actual)
+					assertNoError(t, err)
+					assertEqual(t, test.ExpectedOutput, actualStr)
+				} else {
+					_, err := stripPkcs7Padding(bs)
+					assertError(t, err, test.ExpectedError)
+				}
+			})
+		}
+	})
+}
+
+func TestS2C16(t *testing.T) {
 }

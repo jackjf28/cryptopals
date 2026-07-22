@@ -5,13 +5,19 @@ import (
 	"errors"
 )
 
-func pkcs7Padding(input []byte, blockLength int) ([]byte, error) {
+var (
+	ErrEmptyInput                = errors.New("empty input")
+	ErrInvalidPkcs7PaddingCount  = errors.New("invalid padding count")
+	ErrPkcs7PaddingBytesMismatch = errors.New("invalid padding bytes")
+)
+
+func pkcs7Padding(input []byte, blockSize int) ([]byte, error) {
 	var paddingBytes []byte
-	paddingByteCount := blockLength - (len(input) % blockLength)
+	paddingByteCount := blockSize - (len(input) % blockSize)
 	dst := make([]byte, 0, len(input)+paddingByteCount)
 
-	if len(input)%blockLength == 0 {
-		paddingBytes = bytes.Repeat([]byte{byte(blockLength)}, blockLength)
+	if len(input)%blockSize == 0 {
+		paddingBytes = bytes.Repeat([]byte{byte(blockSize)}, blockSize)
 	} else {
 		paddingBytes = bytes.Repeat([]byte{byte(paddingByteCount)}, paddingByteCount)
 	}
@@ -24,18 +30,18 @@ func pkcs7Padding(input []byte, blockLength int) ([]byte, error) {
 
 func stripPkcs7Padding(input []byte) ([]byte, error) {
 	if len(input) == 0 {
-		return nil, errors.New("empty input")
+		return nil, ErrEmptyInput
 	}
 
 	paddingByteCount := int(input[len(input)-1])
 	if paddingByteCount == 0 || paddingByteCount > 16 || paddingByteCount > len(input) {
-		return nil, errors.New("invalid padding")
+		return nil, ErrInvalidPkcs7PaddingCount
 	}
 
 	// verify all padding bytes are the same
 	for _, b := range input[len(input)-paddingByteCount:] {
 		if int(b) != paddingByteCount {
-			return nil, errors.New("invalid padding bytes")
+			return nil, ErrPkcs7PaddingBytesMismatch
 		}
 	}
 	return input[:len(input)-paddingByteCount], nil

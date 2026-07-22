@@ -72,10 +72,6 @@ func byteAtATimeDecryptHard(oracle func([]byte) (*EncryptionResult, error)) ([]b
 	if err != nil {
 		return nil, err
 	}
-	_, err = detectCipherLength(oracle)
-	if err != nil {
-		return nil, err
-	}
 
 	// create base ciphertext
 	cipherNoInput, err := oracle([]byte{})
@@ -128,6 +124,8 @@ func byteAtATimeDecryptHard(oracle func([]byte) (*EncryptionResult, error)) ([]b
 		verifyBlock = encrypted[tBlockStart:tBlockEnd]
 	}
 	attackInputPadding := blockSize - tBlockLength
+	// ciphertextLength, err := detectCipherLength(oracle)
+	// _ = ciphertextLength - ((blockSize * targetBlockOffset) + tBlockLength)
 	ptextResult, err := crackEcb(oracle, targetBlockOffset, (11*blockSize)+attackInputPadding)
 	if err != nil {
 		return nil, err
@@ -138,7 +136,11 @@ func byteAtATimeDecryptHard(oracle func([]byte) (*EncryptionResult, error)) ([]b
 // create a less complicated crackECB func
 // instead of adjusting to a specific window, we can pass in the length of our expected secret length
 // fill that with our attack bytes and shift left until we have all secret bytes
-func crackEcb(oracle func([]byte) (*EncryptionResult, error), prefixBlockOffset int, expectedSecretLength int) ([]byte, error) {
+func crackEcb(
+	oracle func([]byte) (*EncryptionResult, error),
+	prefixBlockOffset int,
+	expectedSecretLength int,
+) ([]byte, error) {
 	blockSize := 16
 	ptextResult := make([]byte, 0, expectedSecretLength)
 
