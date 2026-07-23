@@ -10,8 +10,10 @@ import (
 type ECBOptions struct {
 	BlockSize int
 }
-type ECBDecryptOptions ECBOptions
-type ECBEncryptOptions ECBOptions
+type (
+	ECBDecryptOptions ECBOptions
+	ECBEncryptOptions ECBOptions
+)
 
 func aesECBModeDecrypt(key []byte, encryptedData []byte, opts *ECBDecryptOptions) ([]byte, error) {
 	blockSize := 16
@@ -25,7 +27,7 @@ func aesECBModeDecrypt(key []byte, encryptedData []byte, opts *ECBDecryptOptions
 
 	dst := make([]byte, len(encryptedData))
 
-	for i:=0; i < len(encryptedData); i+=blockSize {
+	for i := 0; i < len(encryptedData); i += blockSize {
 		end := i + blockSize
 		if end > len(encryptedData) {
 			end = len(encryptedData)
@@ -49,7 +51,7 @@ func aesECBModeEncrypt(key []byte, data []byte, opts *ECBEncryptOptions) ([]byte
 
 	dst := make([]byte, len(data))
 
-	for i:=0; i < len(data); i+=blockSize {
+	for i := 0; i < len(data); i += blockSize {
 		end := i + blockSize
 		if end > len(data) {
 			end = len(data)
@@ -61,11 +63,11 @@ func aesECBModeEncrypt(key []byte, data []byte, opts *ECBEncryptOptions) ([]byte
 	return dst, nil
 }
 
-func aesCBCModeEncrypt(input []byte, key []byte, iv []byte) ([]byte, error){
+func aesCBCModeEncrypt(input []byte, key []byte, iv []byte) ([]byte, error) {
 	dst := make([]byte, len(input))
 	pc := iv
-	for i:=0; i < len(input); i += len(key) {
-		end := i+len(key)
+	for i := 0; i < len(input); i += len(key) {
+		end := i + len(key)
 		cipher, err := xor(pc, input[i:end])
 		if err != nil {
 			return nil, fmt.Errorf("error performing xor: %v", err)
@@ -79,13 +81,13 @@ func aesCBCModeEncrypt(input []byte, key []byte, iv []byte) ([]byte, error){
 	return dst, nil
 }
 
-func aesCBCModeDecrypt(input []byte, key []byte, iv []byte) ([]byte, error){
+func aesCBCModeDecrypt(input []byte, key []byte, iv []byte) ([]byte, error) {
 	dst := make([]byte, len(input))
 
 	// decrypt first block using IV
 	prev := iv
-	for i:=0; i < len(input); i += len(key) {
-		end := i+len(key)
+	for i := 0; i < len(input); i += len(key) {
+		end := i + len(key)
 		// First perform block cipher decryption on current ciphertext
 		pc, err := aesECBModeDecrypt(key, input[i:end], nil)
 		if err != nil {
@@ -103,7 +105,7 @@ func aesCBCModeDecrypt(input []byte, key []byte, iv []byte) ([]byte, error){
 	return dst, nil
 }
 
-func generateBytes(blockSize int) []byte{
+func generateBytes(blockSize int) []byte {
 	buf := make([]byte, blockSize)
 	_, err := rand.Read(buf)
 	if err != nil {

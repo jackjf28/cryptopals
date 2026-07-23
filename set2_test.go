@@ -332,4 +332,71 @@ func TestS2C15(t *testing.T) {
 }
 
 func TestS2C16(t *testing.T) {
+	t.Run("test oracle functions", func(t *testing.T) {
+		cases := []struct {
+			Name     string
+			Input    string
+			Expected bool
+		}{
+			{
+				"basic",
+				"the quick brown fox",
+				false,
+			},
+			{
+				"isadmin",
+				";admin=true;",
+				false,
+			},
+		}
+		for _, test := range cases {
+			t.Run(test.Name, func(t *testing.T) {
+				enc, iv, err := cbcBitFlipEncrypt(test.Input)
+				assertNoError(t, err)
+				actual, err := cbcBitFlipValidateAdmin(enc, iv)
+				assertNoError(t, err)
+				assertEqual(t, actual, test.Expected)
+			})
+		}
+	})
+	t.Run("cbc bitflip attack", func(t *testing.T) {
+		cases := []struct {
+			Name     string
+			Input    string
+			Expected bool
+		}{
+			{
+				"isadmin",
+				";admin=true;", // target bytes 0, 6, 11
+				true,
+			},
+		}
+		for _, test := range cases {
+			t.Run(test.Input, func(t *testing.T) {
+				// 16 bytes to use
+				prefixBlock := make([]byte, BlockSize)
+				inputBytes := []byte(test.Input)
+				flipBit(inputBytes, 0, 7)
+				flipBit(inputBytes, 6, 7)
+				flipBit(inputBytes, 11, 7)
+				payload := append(prefixBlock, inputBytes...)
+
+				enc, iv, err := cbcBitFlipEncrypt(string(payload))
+				assertNoError(t, err)
+				// 32 byte prefix, so we offset by 32 bytes
+				//  we could determine the number of prefix bytes but I'm lazy and we've done this in
+				//  previous excercises
+				// modify ciphertext bytes that correspond to prefix block
+				flipBit(enc, 32+0, 7)
+				flipBit(enc, 32+6, 7)
+				flipBit(enc, 32+11, 7)
+
+				actual, err := cbcBitFlipValidateAdmin(enc, iv)
+				assertNoError(t, err)
+				assertEqual(t, actual, test.Expected)
+				test := byte(1 << 7)
+				fmt.Printf("test: %b\n", test)
+			})
+		}
+	})
 }
